@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import json
+import platform
 import subprocess
 import sys
 import tempfile
@@ -16,20 +17,28 @@ def main():
 
     if not requirements_file.exists():
         print(f"Error: {requirements_file} not found")
-        return
+        sys.exit(1)
 
     print(f"Checking {requirements_file}")
 
     # Parse current requirements preserving original format
-    current_lines = requirements_file.read_text().strip().split("\n")
+    current_lines = requirements_file.read_text().split("\n")
+    # Remove trailing empty line from final newline if present
+    if current_lines and current_lines[-1] == "":
+        current_lines = current_lines[:-1]
+
     packages = []  # (original_line, package_name_with_extras, package_name_normalized)
     for line in current_lines:
-        line = line.strip()
-        if line and not line.startswith("#") and "==" in line:
-            name_with_extras, version = line.split("==", 1)
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "==" in stripped:
+            name_with_extras, version = stripped.split("==", 1)
             # Normalize: remove extras for pip queries
             name_normalized = name_with_extras.split("[")[0].lower()
             packages.append((line, name_with_extras, name_normalized))
+
+    if not packages:
+        print("No packages found in requirements file")
+        sys.exit(1)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         venv_dir = Path(tmpdir) / "venv"
@@ -42,7 +51,11 @@ def main():
             capture_output=True,
         )
 
-        pip = venv_dir / "bin" / "pip"
+        # Cross-platform pip path: Scripts on Windows, bin on Unix
+        if platform.system() == "Windows":
+            pip = venv_dir / "Scripts" / "pip.exe"
+        else:
+            pip = venv_dir / "bin" / "pip"
 
         # Upgrade pip first
         subprocess.run(
@@ -78,15 +91,19 @@ def main():
         updated_lines = []
         updates = []
         for orig_line, name_with_extras, name_normalized in packages:
-            old_version = orig_line.split("==")[1]
+            stripped = orig_line.strip()
+            old_version = stripped.split("==")[1]
             new_version = installed.get(name_normalized)
 
-            if new_version and new_version != old_version:
+            if new_version is None:
+                print(f"  Warning: {name_with_extras} not found in installed packages")
+                updated_lines.append(stripped)
+            elif new_version != old_version:
                 updates.append((name_with_extras, old_version, new_version))
                 updated_lines.append(f"{name_with_extras}=={new_version}")
                 print(f"  {name_with_extras}: {old_version} -> {new_version}")
             else:
-                updated_lines.append(orig_line)
+                updated_lines.append(stripped)
 
         if not updates:
             print("\nAll packages are up to date!")
@@ -105,7 +122,6 @@ def main():
 
         requirements_file.write_text("\n".join(new_content) + "\n")
         print(f"\nUpdated {len(updates)} package(s)")
-        print("\nNow run: bazel run //py:requirements.update")
 
 
 if __name__ == "__main__":
