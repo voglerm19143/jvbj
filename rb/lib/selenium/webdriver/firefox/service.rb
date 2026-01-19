@@ -26,12 +26,23 @@ module Selenium
         SHUTDOWN_SUPPORTED = false
         DRIVER_PATH_ENV_KEY = 'SE_GECKODRIVER'
 
-        def initialize(path: nil, port: nil, log: nil, args: nil)
-          args ||= []
+        def initialize(args: nil, **)
+          args = Array(args.dup)
           unless args.any? { |arg| arg.include?('--connect-existing') || arg.include?('--websocket-port') }
             args << '--websocket-port'
             args << '0'
           end
+
+          if WebDriver.logger.debug?
+            if (index = args.index('--log'))
+              args.delete_at(index) # delete '--log'
+              args.delete_at(index) # delete the value (now at same index)
+            elsif (index = args.index { |arg| arg.start_with?('--log=') })
+              args.delete_at(index)
+            end
+            args << '-v'
+          end
+
           super
         end
       end # Service
