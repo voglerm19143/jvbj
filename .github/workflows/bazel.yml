@@ -46,6 +46,11 @@ on:
         required: false
         type: string
         default: ''
+      nodejs-version:
+        description: Custom NodeJS version to use
+        required: false
+        type: string
+        default: ''
       python-version:
         description: Custom Python version to use
         required: false
@@ -103,18 +108,21 @@ jobs:
         env:
           GIT_REF: ${{ github.ref }}
       - name: Free space
-        if: inputs.os != 'windows'
+        if: ${{ !startsWith(inputs.os, 'windows') }}
         run: ./scripts/github-actions/free-disk-space.sh
       - name: Remove driver directories Windows
-        if: inputs.os == 'windows'
+        if: startsWith(inputs.os, 'windows')
         run: |
           rm "$env:ChromeWebDriver" -r -v
           rm "$env:EdgeWebDriver" -r -v
           rm "$env:GeckoWebDriver" -r -v
       - name: Remove driver directories Non-Windows
-        if: inputs.os != 'windows'
+        if: ${{ !startsWith(inputs.os, 'windows') }}
         run: |
           sudo rm -rf "$CHROMEWEBDRIVER" "$EDGEWEBDRIVER" "$GECKOWEBDRIVER"
+      - name: Set NodeJS version
+        if: inputs.nodejs-version != ''
+        run: echo '${{ inputs.nodejs-version }}' > javascript/selenium-webdriver/.nvmrc
       - name: Set Python version
         if: inputs.python-version != ''
         run: echo '${{ inputs.python-version }}' > py/.python-version
@@ -194,10 +202,10 @@ jobs:
           fluxbox -display :99 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
       - name: Set resolution
-        if: inputs.os == 'windows' && inputs.browser != ''
+        if: startsWith(inputs.os, 'windows') && inputs.browser != ''
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Disable 8dot3 short names
-        if: inputs.os == 'windows'
+        if: startsWith(inputs.os, 'windows')
         run: fsutil 8dot3name set 0
       - name: Setup Safari
         if: inputs.browser == 'safari'
