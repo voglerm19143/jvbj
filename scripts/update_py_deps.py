@@ -74,7 +74,7 @@ def main():
         )
         if result.returncode != 0:
             print(f"Error installing packages:\n{result.stderr}")
-            return
+            sys.exit(1)
 
         # Get installed versions
         result = subprocess.run(
