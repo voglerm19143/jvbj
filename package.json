@@ -8,5 +8,24 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/SeleniumHQ/selenium.git"
+  },
+  "pnpm": {
+    "packageExtensions": {
+      "google-closure-deps": {
+        "dependencies": {
+          "minimatch": "*"
+        }
+      },
+      "minimatch": {
+        "dependencies": {
+          "brace-expansion": "*"
+        }
+      },
+      "brace-expansion": {
+        "dependencies": {
+          "balanced-match": "*"
+        }
+      }
+    }
   }
 }
